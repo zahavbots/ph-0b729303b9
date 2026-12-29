@@ -28,6 +28,9 @@
   .scoreline{font-size:38px;color:var(--rose);font-weight:800;margin:2px 0;}
   .best{color:#9a8aa0;font-size:14px;}
   .muteBtn{position:absolute;bottom:12px;right:12px;z-index:6;width:38px;height:38px;border:2px solid var(--ink);border-radius:50%;background:#fffdf4;color:#3a2a30;font-size:16px;line-height:34px;padding:0;cursor:pointer;}
+  .shootBtn{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);z-index:7;width:66px;height:66px;border:3px solid var(--ink);border-radius:50%;background:#ff6d99;color:#fff;font-size:28px;line-height:60px;padding:0;cursor:pointer;display:none;box-shadow:0 4px 0 #c94a76;touch-action:none;}
+  .shootBtn:active{transform:translateX(-50%) translateY(3px);box-shadow:0 1px 0 #c94a76;}
+  .shootBtn.show{display:block;}
   .hint{font-size:12.5px;color:#9a8aa0;}
 </style>
 </head>
@@ -36,12 +39,13 @@
   <canvas id="game"></canvas>
   <div id="hud"><div id="score">0<small>SCORE</small></div><div id="pw"></div></div>
   <button class="muteBtn" id="muteBtn">🔊</button>
+  <button class="shootBtn" id="shootBtn">💗</button>
   <div id="start" class="overlay">
     <div class="card">
       <span class="big">💕🦘</span>
       <h1>PUNIM HOP</h1>
       <p>Bounce as high as you can — Punim jumps on her own, you just steer.</p>
-      <p class="hint">⬅️➡️ keys or hold left/right of screen. Tap up top (or Space) to blow a 💗 and zap monsters. Grab springs, trampolines, jetpacks & propeller hats!</p>
+      <p class="hint">On phone: <b>hold the left/right side</b> to steer, tap the <b>💗 button</b> to shoot monsters. On a computer: ⬅️➡️ keys + Space. Grab springs, trampolines, jetpacks & propeller hats!</p>
       <button class="btn" id="startBtn">Hop! 🦘</button>
     </div>
   </div>
@@ -69,7 +73,7 @@ window.addEventListener('resize',resize); resize();
 
 // ---- constants (px, px/s) ----
 const GRAV=1450, GRAV_FALL=1450*1.05, MAXFALL=780, JUMP=754;
-const ACCEL=2500, MAXVX=350, FRICTION=2100;
+const ACCEL=2000, MAXVX=290, FRICTION=2100;
 const SPRING=1160, TRAMP=1340, SHOES=1065, STOMP=844;
 const PROP_V=680, PROP_T=3.2, PROP_COAST=490;
 const JET_V=1180, JET_T=3.2, JET_COAST=543;
@@ -103,7 +107,7 @@ punimImg.src='data:image/svg+xml;utf8,'+encodeURIComponent(PUNIM_SVG);
 let px,py,vx,vy, plats, items, mons, bullets, holes, parts, climbed, running, over, deathMsg;
 let fly, flyT, flyKind, shoes, shootT, facing, squash, flip, shootPose, best;
 best=parseInt(localStorage.getItem('punimHopDJ')||'0',10);
-let topY=0;
+let topY=0, lastPlatX=VW/2; let shootHeld=false;
 function rnd(a,b){ return a+Math.random()*(b-a); }
 function ease(t){ return 1-Math.pow(1-t,1.6); }
 function score(){ return Math.floor(climbed*0.5); }
@@ -112,7 +116,7 @@ function makePlatform(y){ const s=score(); const t=ease(Math.min(1,s/40000));
   const wStable=0.80-0.58*t, wMove=0.10+0.28*t, wOne=0.06+0.16*t, wVert=s>1200?0.04+0.12*t:0, wShift=s>2500?0.04+0.10*t:0;
   const tot=wStable+wMove+wOne+wVert+wShift; let r=Math.random()*tot, type;
   if((r-=wStable)<0)type='stable'; else if((r-=wMove)<0)type='move'; else if((r-=wOne)<0)type='one'; else if((r-=wVert)<0)type='vert'; else type='shift';
-  const x=rnd(10,VW-10-PLATW);
+  let x=lastPlatX+rnd(-175,175); x=Math.max(10,Math.min(VW-10-PLATW,x)); lastPlatX=x;
   const p={x,y,w:PLATW,h:PLATH,type,used:false,vx:0,baseY:y,phase:Math.random()*6,boost:null};
   if(type==='move') p.vx=rnd(65,150)*(Math.random()<.5?-1:1);
   if(type==='shift') p.vx=rnd(65,150)*1.35*(Math.random()<.5?-1:1);
@@ -127,7 +131,7 @@ function makePlatform(y){ const s=score(); const t=ease(Math.min(1,s/40000));
     else if(rr<0.021+(s>1000?0.010:0)){ items.push({x:x+PLATW/2,y:y-24,kind:'shoes',got:false,ride:p}); placed=true; }
   }
   if(s>400 && Math.random()<(0.14+0.16*t)){ const bx=Math.min(VW-10-PLATW,Math.max(10, x+(Math.random()<.5?-1:1)*(PLATW+20))); plats.push({x:bx,y:y+rnd(-16,16),w:PLATW,h:PLATH,type:'break',used:false,vx:0,boost:null}); }
-  if(!placed && !p.boost && s>500 && Math.random()<0.10){ spawnMonster(x+PLATW/2, y-30, s); }
+  if(!placed && !p.boost && s>700 && Math.random()<0.07){ spawnMonster(x+PLATW/2, y-30, s); }
   if(s>2200 && Math.random()<0.05 && (!holes.length || y<holes[holes.length-1].y-950)) holes.push({x:rnd(60,VW-60),y:y-60,r:34,kind:'hole'});
 }
 function spawnMonster(x,y,s){ let kind='green'; const r=Math.random();
@@ -138,7 +142,7 @@ function spawnMonster(x,y,s){ let kind='green'; const r=Math.random();
 }
 
 function reset(){ px=VW/2; py=VH-120; vx=0; vy=-JUMP; plats=[]; items=[]; mons=[]; bullets=[]; holes=[]; parts=[];
-  climbed=0; fly=0; flyT=0; shoes=0; shootT=0; facing=1; squash=0; flip=0; shootPose=0; deathMsg='';
+  climbed=0; fly=0; flyT=0; shoes=0; shootT=0; facing=1; squash=0; flip=0; shootPose=0; deathMsg=''; lastPlatX=VW/2; shootHeld=false;
   plats.push({x:VW/2-45,y:VH-70,w:90,h:PLATH,type:'stable',used:false,vx:0,boost:null});
   let y=VH-70; while(y>-40){ y-=rnd(60,100); makePlatform(y); topY=y; }
   updateHud();
@@ -148,7 +152,7 @@ function updateHud(){ scoreEl.innerHTML=score()+'<small>SCORE</small>';
 
 // ---- input ----
 const keys={}; let ptrMove=0; const pointers={};
-window.addEventListener('keydown',e=>{ if(e.code==='ArrowLeft'||e.code==='KeyA')keys.l=1; if(e.code==='ArrowRight'||e.code==='KeyD')keys.r=1; if(e.code==='Space'||e.code==='ArrowUp'||e.code==='KeyW'){ shoot(VW/2,-1); e.preventDefault(); } });
+window.addEventListener('keydown',e=>{ if(e.code==='ArrowLeft'||e.code==='KeyA')keys.l=1; if(e.code==='ArrowRight'||e.code==='KeyD')keys.r=1; if(e.code==='Space'||e.code==='ArrowUp'||e.code==='KeyW'){ shootAuto(); e.preventDefault(); } });
 window.addEventListener('keyup',e=>{ if(e.code==='ArrowLeft'||e.code==='KeyA')keys.l=0; if(e.code==='ArrowRight'||e.code==='KeyD')keys.r=0; });
 function vPt(e){ const r=cv.getBoundingClientRect(); return {x:(e.clientX-r.left)/scale, y:(e.clientY-r.top)/scale}; }
 cv.addEventListener('pointerdown',e=>{ const p=vPt(e); if(p.y<VH*0.35){ shoot(p.x,p.y); } else { pointers[e.pointerId]=p.x; } recompute(); });
@@ -157,10 +161,19 @@ cv.addEventListener('pointerup',e=>{ delete pointers[e.pointerId]; recompute(); 
 cv.addEventListener('pointercancel',e=>{ delete pointers[e.pointerId]; recompute(); });
 function recompute(){ ptrMove=0; for(const k in pointers){ ptrMove += pointers[k]<VW/2?-1:1; } ptrMove=Math.max(-1,Math.min(1,ptrMove)); }
 let tilt=0; window.addEventListener('deviceorientation',e=>{ if(e.gamma!=null) tilt=Math.max(-1,Math.min(1,e.gamma/18)); });
+const shootBtn=document.getElementById('shootBtn');
+shootBtn.addEventListener('pointerdown',e=>{ e.preventDefault(); e.stopPropagation(); shootHeld=true; shootAuto(); });
+shootBtn.addEventListener('pointerup',e=>{ e.stopPropagation(); shootHeld=false; });
+shootBtn.addEventListener('pointerleave',()=>{ shootHeld=false; });
+shootBtn.addEventListener('pointercancel',()=>{ shootHeld=false; });
 
 function shoot(tx,ty){ if(!running||over||fly) return; if(shootT>0) return; shootT=SHOOT_CD; shootPose=0.22;
-  let dx,dy; if(ty<0){ dx=0; dy=-1; } else { dx=tx-px; dy=ty-(py-PH_/2); const m=Math.hypot(dx,dy)||1; dx/=m; dy/=m; if(dy>-0.2){dy=-0.2; const mm=Math.hypot(dx,dy);dx/=mm;dy/=mm;} }
+  let dx=tx-px, dy=ty-(py-PH_/2); const m=Math.hypot(dx,dy)||1; dx/=m; dy/=m; if(dy>-0.2){dy=-0.2; const mm=Math.hypot(dx,dy)||1; dx/=mm; dy/=mm;}
   bullets.push({x:px, y:py-PH_*0.4, vx:dx*BULLET_V, vy:dy*BULLET_V}); kissSound();
+}
+function shootAuto(){ if(!running||over||fly||shootT>0) return; let best=null,bd=1e9;
+  for(const m of mons){ if(m.y<py-10){ const d=Math.hypot(m.x-px,m.y-py); if(d<bd){bd=d;best=m;} } }
+  if(best) shoot(best.x,best.y); else shoot(px,py-1000);
 }
 
 // ---- physics ----
@@ -168,6 +181,7 @@ const FIXED=1/120; let acc=0, last=performance.now();
 function physics(dt){
   let dir=0; if(keys.l)dir-=1; if(keys.r)dir+=1; dir+=ptrMove; if(Math.abs(tilt)>0.08)dir+=tilt;
   dir=Math.max(-1,Math.min(1,dir));
+  if(shootHeld && !fly && shootT<=0) shootAuto();
   if(dir!==0){ vx+=dir*ACCEL*dt; } else { const s=Math.sign(vx); vx-=s*FRICTION*dt; if(Math.sign(vx)!==s)vx=0; }
   vx=Math.max(-MAXVX,Math.min(MAXVX,vx));
   px+=vx*dt; if(px<-PW_/2)px=VW+PW_/2; else if(px>VW+PW_/2)px=-PW_/2;
@@ -280,8 +294,8 @@ function loop(now){ raf=requestAnimationFrame(loop); let dt=(now-last)/1000; las
   if(running&&!over){ acc+=dt; while(acc>=FIXED){ physics(FIXED); acc-=FIXED; } }
   draw();
 }
-function startGame(){ reset(); running=true; over=false; acc=0; last=performance.now(); startScreen.classList.add('hidden'); overScreen.classList.add('hidden'); if(!raf)raf=requestAnimationFrame(loop); }
-function die(msg){ if(over)return; over=true; running=false; deathMsg=msg; fallSound(); const sc=score(); if(sc>best){best=sc;localStorage.setItem('punimHopDJ',best);}
+function startGame(){ reset(); running=true; over=false; acc=0; last=performance.now(); startScreen.classList.add('hidden'); overScreen.classList.add('hidden'); shootBtn.classList.add('show'); if(!raf)raf=requestAnimationFrame(loop); }
+function die(msg){ if(over)return; over=true; running=false; shootHeld=false; shootBtn.classList.remove('show'); deathMsg=msg; fallSound(); const sc=score(); if(sc>best){best=sc;localStorage.setItem('punimHopDJ',best);}
   document.getElementById('finalScore').textContent=sc; document.getElementById('bestScore').textContent='best: '+best; document.getElementById('deathMsg').textContent=msg;
   document.getElementById('overTitle').textContent=(sc>=best&&sc>0)?'New best! 💛':'Oops!'; document.getElementById('overEmoji').textContent=(sc>=best&&sc>0)?'🏆':'🫠';
   setTimeout(()=>overScreen.classList.remove('hidden'),350); }
