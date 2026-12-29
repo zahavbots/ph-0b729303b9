@@ -28,8 +28,8 @@
   .scoreline{font-size:38px;color:var(--rose);font-weight:800;margin:2px 0;}
   .best{color:#9a8aa0;font-size:14px;}
   .muteBtn{position:absolute;bottom:12px;right:12px;z-index:6;width:38px;height:38px;border:2px solid var(--ink);border-radius:50%;background:#fffdf4;color:#3a2a30;font-size:16px;line-height:34px;padding:0;cursor:pointer;}
-  .shootBtn{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);z-index:7;width:66px;height:66px;border:3px solid var(--ink);border-radius:50%;background:#ff6d99;color:#fff;font-size:28px;line-height:60px;padding:0;cursor:pointer;display:none;box-shadow:0 4px 0 #c94a76;touch-action:none;}
-  .shootBtn:active{transform:translateX(-50%) translateY(3px);box-shadow:0 1px 0 #c94a76;}
+  .shootBtn{position:absolute;bottom:16px;left:16px;z-index:7;width:66px;height:66px;border:3px solid var(--ink);border-radius:50%;background:#ff6d99;color:#fff;font-size:28px;line-height:60px;padding:0;cursor:pointer;display:none;box-shadow:0 4px 0 #c94a76;touch-action:none;}
+  .shootBtn:active{transform:translateY(3px);box-shadow:0 1px 0 #c94a76;}
   .shootBtn.show{display:block;}
   .hint{font-size:12.5px;color:#9a8aa0;}
 </style>
@@ -73,7 +73,7 @@ window.addEventListener('resize',resize); resize();
 
 // ---- constants (px, px/s) ----
 const GRAV=1450, GRAV_FALL=1450*1.05, MAXFALL=780, JUMP=754;
-const ACCEL=2000, MAXVX=290, FRICTION=2100;
+const ACCEL=1700, MAXVX=240, FRICTION=2100;
 const SPRING=1160, TRAMP=1340, SHOES=1065, STOMP=844;
 const PROP_V=680, PROP_T=3.2, PROP_COAST=490;
 const JET_V=1180, JET_T=3.2, JET_COAST=543;
@@ -141,10 +141,11 @@ function spawnMonster(x,y,s){ let kind='green'; const r=Math.random();
   mons.push({x,y,w,h,kind,hp,vx:vx*(Math.random()<.5?-1:1),baseY:y,phase:Math.random()*6,flash:0});
 }
 
-function reset(){ px=VW/2; py=VH-120; vx=0; vy=-JUMP; plats=[]; items=[]; mons=[]; bullets=[]; holes=[]; parts=[];
+function reset(){ px=VW/2; vx=0; plats=[]; items=[]; mons=[]; bullets=[]; holes=[]; parts=[];
   climbed=0; fly=0; flyT=0; shoes=0; shootT=0; facing=1; squash=0; flip=0; shootPose=0; deathMsg=''; lastPlatX=VW/2; shootHeld=false;
-  plats.push({x:VW/2-45,y:VH-70,w:90,h:PLATH,type:'stable',used:false,vx:0,boost:null});
-  let y=VH-70; while(y>-40){ y-=rnd(60,100); makePlatform(y); topY=y; }
+  const baseY=VH-80; plats.push({x:VW/2-65,y:baseY,w:130,h:PLATH,type:'stable',used:false,vx:0,boost:null,base:true});
+  py=baseY-PH_*0.42; vy=0;
+  let y=baseY; while(y>-40){ y-=rnd(60,100); makePlatform(y); topY=y; }
   updateHud();
 }
 function updateHud(){ scoreEl.innerHTML=score()+'<small>SCORE</small>';
@@ -244,7 +245,7 @@ function drawBg(){
   ctx.strokeStyle='rgba(224,86,120,.5)'; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(34,0); ctx.lineTo(34,VH); ctx.stroke();
 }
 function platColor(t){ return t==='move'?['#45c6ee','#1f93c0']:t==='vert'?['#9aa6f7','#6470d8']:t==='one'?['#ffffff','#e4e4e4']:t==='break'?['#bd8650','#915f33']:t==='shift'?['#f6cf45','#d6a81f']:['#8fdd4e','#5bb22e']; }
-function drawPlatform(p){ const c=platColor(p.type); const a=(p.used&&(p.type==='break'||p.type==='one'))?0.25:1; ctx.globalAlpha=a;
+function drawPlatform(p){ const c=p.base?['#ffffff','#e6e6e6']:platColor(p.type); const a=(p.used&&(p.type==='break'||p.type==='one'))?0.25:1; ctx.globalAlpha=a;
   rr(p.x,p.y,p.w,p.h,8); ctx.fillStyle=c[0]; ctx.fill(); ctx.lineWidth=2.4; ctx.strokeStyle='#141414'; ctx.stroke();
   rr(p.x,p.y+p.h*0.55,p.w,p.h*0.45,6); ctx.fillStyle=c[1]; ctx.fill();
   rr(p.x+5,p.y+3,p.w-10,4,2); ctx.fillStyle='rgba(255,255,255,.45)'; ctx.fill();
